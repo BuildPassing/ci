@@ -86,3 +86,7 @@ reason = "pg_cron calls it with x-cron-secret."
 
 The tests plant each kind of problem and check preflight catches it:
 `python3 -m unittest test_preflight` in `.github/actions/preflight`.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
