@@ -1,0 +1,19 @@
+name: Preflight
+description: >
+  Checks a Supabase project's own code before it ships: row level security on
+  every table the API serves, views that respect it, SECURITY DEFINER functions
+  with a fixed search_path, every edge function open to anonymous callers
+  declared with a reason, and every webhook verifying its sender. Reads the
+  repository only. It never connects to a database or a URL.
+inputs:
+  path:
+    description: The repository root, the folder that holds supabase/.
+    default: .
+runs:
+  using: composite
+  steps:
+    - name: Preflight the Supabase project
+      shell: bash
+      env:
+        REPO_PATH: ${{ inputs.path }}
+      run: python3 -I "$GITHUB_ACTION_PATH/preflight.py" "$REPO_PATH"
