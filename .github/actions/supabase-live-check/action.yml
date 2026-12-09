@@ -1,0 +1,44 @@
+name: Supabase live check
+description: >
+  Checks the live Supabase project, where preflight checks the repository.
+  Fails on any WARN or ERROR from Supabase's security advisors that the
+  repository has not reviewed in .live-check.toml, and on any migration that
+  is in the repository but not applied, or applied but not in the repository.
+  Needs SUPABASE_ACCESS_TOKEN in the step's env. Reads only; it changes no
+  table, policy or setting.
+inputs:
+  project-ref:
+    description: The Supabase project ref, the id in the project's URL.
+    required: true
+  path:
+    description: The repository root, the folder that holds supabase/.
+    default: .
+  config:
+    description: The reviewed findings, relative to path.
+    default: .live-check.toml
+  cli-version:
+    description: The Supabase CLI release to use. The download is checked against the release's checksums.
+    default: 2.116.0
+runs:
+  using: composite
+  steps:
+    - name: Install the Supabase CLI
+      shell: bash
+      env:
+        CLI_VERSION: ${{ inputs.cli-version }}
+      run: |
+        dir="$RUNNER_TEMP/supabase-cli"; mkdir -p "$dir"; cd "$dir"
+        base="https://github.com/supabase/cli/releases/download/v${CLI_VERSION}"
+        file="supabase_${CLI_VERSION}_linux_amd64.tar.gz"
+        curl -sSfLO "$base/$file"
+        curl -sSfLO "$base/checksums.txt"
+        grep " ${file}\$" checksums.txt | sha256sum -c --quiet -
+        tar -xzf "$file" supabase
+        echo "$dir" >> "$GITHUB_PATH"
+    - name: Check the live project
+      shell: bash
+      env:
+        PROJECT_REF: ${{ inputs.project-ref }}
+        REPO_PATH: ${{ inputs.path }}
+        CONFIG: ${{ inputs.config }}
+      run: python3 -I "$GITHUB_ACTION_PATH/live_check.py" "$PROJECT_REF" "$REPO_PATH" "$CONFIG"

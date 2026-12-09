@@ -20,3 +20,14 @@ jobs:
           python-version: '3.12'
       - run: python3 -m unittest -v test_preflight
         working-directory: .github/actions/preflight
+
+  live-check:
+    name: Live check tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m unittest -v test_live_check
+        working-directory: .github/actions/supabase-live-check
