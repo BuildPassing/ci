@@ -10,11 +10,6 @@ them with one line, so a fix made here reaches every project at once.
 | [`bundle-check`](.github/actions/bundle-check/action.yml) | A server-side secret reaching the browser: Supabase service-role or secret keys, Stripe secrets, Resend, Anthropic, OpenAI, AWS or GitHub keys, private keys. Keys meant for the browser pass. | Every web app |
 | [`preflight`](.github/actions/preflight/action.yml) | A Supabase project shipping a hole: a table the API serves without row level security, a view or SECURITY DEFINER function that sidesteps it, an edge function open to anyone without a stated reason, or a webhook that never checks its sender's signature. | Every app with a Supabase backend |
 
-For AI features there is a separate tool,
-[passing-evals](https://github.com/BuildPassing/passing-evals): it runs the
-feature against written-down cases on the real model and fails when the
-answers drift.
-
 And one workflow of its own:
 
 - [`uptime`](.github/workflows/uptime.yml) checks every 15 minutes that the
