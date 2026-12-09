@@ -1,0 +1,55 @@
+# Every 15 minutes: are the four sites and the three app backends answering?
+# A failed run emails whoever last changed this schedule, so an outage is
+# found here before a client or a user finds it.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A site is up when its home page answers 200. Three tries, 20 seconds
+      # apart, so one slow response doesn't raise an alarm.
+      - name: Sites
+        run: |
+          failed=0
+          for url in \
+            https://www.buildpassing.com/ \
+            https://www.rickey.app/ \
+            https://www.twomilks.app/ \
+            https://www.twocoins.app/; do
+            for attempt in 1 2 3; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)
+              [ "$code" = "200" ] && break
+              sleep 20
+            done
+            if [ "$code" = "200" ]; then echo "up    $url"; else echo "::error::DOWN $url answered $code"; failed=1; fi
+          done
+          exit $failed
+
+      # Supabase answers 401 to a request without a key. Any answer below 500
+      # means the project is up; 5xx or no answer means it is not.
+      - name: App backends
+        run: |
+          failed=0
+          for pair in \
+            rickey=https://brfqcbjboaugmjqbyhxg.supabase.co/rest/v1/ \
+            twomilks=https://vehxdseanimqyijufujf.supabase.co/rest/v1/ \
+            twocoins=https://jrfejhxegwaiqvrswvtx.supabase.co/rest/v1/; do
+            name=${pair%%=*}; url=${pair#*=}
+            for attempt in 1 2 3; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)
+              [ "$code" -ge 200 ] 2>/dev/null && [ "$code" -lt 500 ] && break
+              sleep 20
+            done
+            if [ "$code" -ge 200 ] 2>/dev/null && [ "$code" -lt 500 ]; then echo "up    $name ($code)"; else echo "::error::DOWN $name backend answered $code"; failed=1; fi
+          done
+          exit $failed

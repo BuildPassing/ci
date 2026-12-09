@@ -1,0 +1,32 @@
+name: Secret scan
+description: >
+  Scans the whole git history with gitleaks and fails on any finding that is
+  not listed in the repository's .gitleaksignore. Check out with
+  fetch-depth: 0 first, or only the last commit is scanned.
+inputs:
+  version:
+    description: The gitleaks release to use. The download is checked against the release's checksums.
+    default: 8.30.1
+runs:
+  using: composite
+  steps:
+    - name: Scan the history for secrets
+      shell: bash
+      env:
+        GITLEAKS_VERSION: ${{ inputs.version }}
+      run: |
+        if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+          echo "::error::This checkout is shallow. Use actions/checkout with fetch-depth: 0 so the whole history is scanned."
+          exit 1
+        fi
+        dir="$RUNNER_TEMP/gitleaks"; mkdir -p "$dir"; cd "$dir"
+        base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+        file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+        sums="gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+        curl -sSfLO "$base/$file"
+        curl -sSfLO "$base/$sums"
+        grep " ${file}\$" "$sums" | sha256sum -c --quiet -
+        tar -xzf "$file" gitleaks
+        cd "$GITHUB_WORKSPACE"
+        # --redact keeps any finding's value out of the log.
+        "$dir/gitleaks" git --redact --no-banner --exit-code 1 .

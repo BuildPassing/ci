@@ -1,0 +1,18 @@
+name: Bundle check
+description: >
+  Fails if anything the browser downloads carries a server-side secret: a
+  Supabase service-role or secret key, a Stripe secret, a Resend, Anthropic,
+  OpenAI, AWS or GitHub key, or a private key. Public keys meant for the
+  browser (a Supabase anon or publishable key) pass.
+inputs:
+  path:
+    description: The built folder the browser is served from.
+    default: dist/client
+runs:
+  using: composite
+  steps:
+    - name: Check nothing private is in the bundle
+      shell: bash
+      env:
+        BUNDLE_PATH: ${{ inputs.path }}
+      run: python3 "$GITHUB_ACTION_PATH/check_bundle.py" "$BUNDLE_PATH"

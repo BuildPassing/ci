@@ -1,0 +1,45 @@
+name: Render deploy guard
+description: >
+  Turns a Render service's own auto-deploy off through the API, reads the
+  setting back, and fails if it is still on. With it, only CI deploys, so a
+  commit whose checks failed can never go live by itself.
+inputs:
+  service-id:
+    description: The Render service id (srv-...). Pass it from a secret.
+    required: true
+  api-key:
+    description: A Render API key. Pass it from a secret.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Keep Render from deploying on its own
+      shell: bash
+      env:
+        SERVICE_ID: ${{ inputs.service-id }}
+        API_KEY: ${{ inputs.api-key }}
+      run: |
+        if [ -z "$SERVICE_ID" ] || [ -z "$API_KEY" ]; then
+          echo "::error::service-id and api-key are both required. Set RENDER_SERVICE_ID and RENDER_API_KEY as repository secrets."
+          exit 1
+        fi
+        api="https://api.render.com/v1/services/$SERVICE_ID"
+        auth="Authorization: Bearer $API_KEY"
+
+        http_code=$(curl -sS -o /tmp/patch.json -w '%{http_code}' -X PATCH "$api" \
+          -H "$auth" -H "Content-Type: application/json" \
+          -d '{"autoDeployTrigger": "off"}' || echo "000")
+        if [ "$http_code" != "200" ]; then
+          echo "::error::Render returned HTTP $http_code when asked to turn auto-deploy off."
+          cat /tmp/patch.json 2>/dev/null || true
+          exit 1
+        fi
+
+        curl -sS -f "$api" -H "$auth" -o /tmp/service.json
+        trigger=$(jq -r '.autoDeployTrigger // empty' < /tmp/service.json)
+        legacy=$(jq -r '.autoDeploy // empty' < /tmp/service.json)
+        if [ "$trigger" != "off" ] && { [ -n "$trigger" ] || [ "$legacy" != "no" ]; }; then
+          echo "::error::Render's auto-deploy is still on (autoDeployTrigger='$trigger', autoDeploy='$legacy')."
+          exit 1
+        fi
+        echo "Render's auto-deploy is off. Only this workflow deploys."
